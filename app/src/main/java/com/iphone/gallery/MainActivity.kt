@@ -1,3 +1,4 @@
+
 package com.iphone.gallery
 
 import android.app.Activity
@@ -18,16 +19,12 @@ import android.app.AlertDialog
 class MainActivity : Activity() {
 
     private lateinit var grid: GridLayout
+    private lateinit var message: TextView
 
     private val blue = Color.rgb(52, 120, 246)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = Color.rgb(247, 247, 247)
-        window.navigationBarColor = Color.WHITE
-        window.decorView.systemUiVisibility =
-            android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
-
         createScreen()
 
         if (hasPermission()) {
@@ -38,35 +35,45 @@ class MainActivity : Activity() {
     }
 
     private fun createScreen() {
-        val root = LinearLayout(this)
-        root.orientation = LinearLayout.VERTICAL
-        root.setBackgroundColor(Color.rgb(247, 247, 247))
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Color.rgb(247, 247, 247))
+        }
 
-        val header = LinearLayout(this)
-        header.orientation = LinearLayout.VERTICAL
-        header.setPadding(20, 24, 20, 16)
+        val header = TextView(this).apply {
+            text = "Photos"
+            textSize = 30f
+            setTextColor(Color.BLACK)
+            setPadding(20, 35, 20, 20)
+            setTypeface(null, android.graphics.Typeface.BOLD)
+        }
 
-        val title = TextView(this)
-        title.text = "Photos"
-        title.textSize = 30f
-        title.setTextColor(Color.BLACK)
-        title.setTypeface(null, android.graphics.Typeface.BOLD)
-
-        val subtitle = TextView(this)
-        subtitle.text = "Your memories, beautifully organized"
-        subtitle.textSize = 13f
-        subtitle.setTextColor(Color.GRAY)
-
-        header.addView(title)
-        header.addView(subtitle)
         root.addView(header)
 
+        message = TextView(this).apply {
+            text = "Loading photos..."
+            textSize = 16f
+            gravity = Gravity.CENTER
+            setTextColor(Color.DKGRAY)
+        }
+
+        root.addView(
+            message,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+        )
+
         val scroll = ScrollView(this)
-        grid = GridLayout(this)
-        grid.columnCount = 3
-        grid.setPadding(3, 3, 3, 3)
+
+        grid = GridLayout(this).apply {
+            columnCount = 3
+            setPadding(3, 3, 3, 3)
+        }
 
         scroll.addView(grid)
+
         root.addView(
             scroll,
             LinearLayout.LayoutParams(
@@ -76,20 +83,21 @@ class MainActivity : Activity() {
             )
         )
 
-        val bottom = TextView(this)
-        bottom.text = "▦   Library          ◫   Albums          ♡   Favorites"
-        bottom.textSize = 14f
-        bottom.gravity = Gravity.CENTER
-        bottom.setTextColor(blue)
-        bottom.setPadding(8, 18, 8, 18)
-        bottom.setBackgroundColor(Color.WHITE)
+        val bottom = TextView(this).apply {
+            text = "▦   Library          ◫   Albums          ♡   Favorites"
+            textSize = 14f
+            gravity = Gravity.CENTER
+            setTextColor(blue)
+            setPadding(8, 18, 8, 18)
+            setBackgroundColor(Color.WHITE)
+        }
 
         root.addView(bottom)
         setContentView(root)
     }
 
     private fun hasPermission(): Boolean {
-        val permissions = if (Build.VERSION.SDK_INT >= 34) {
+        return if (Build.VERSION.SDK_INT >= 34) {
             checkSelfPermission(Manifest.permission.READ_MEDIA_IMAGES) ==
                 PackageManager.PERMISSION_GRANTED ||
             checkSelfPermission(Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED) ==
@@ -101,7 +109,6 @@ class MainActivity : Activity() {
             checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE) ==
                 PackageManager.PERMISSION_GRANTED
         }
-        return permissions
     }
 
     private fun requestPhotoPermission() {
@@ -124,43 +131,67 @@ class MainActivity : Activity() {
         permissions: Array<out String>,
         grantResults: IntArray
     ) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == 101 && hasPermission()) {
-            loadPhotos()
+        super.onRequestPermissionsResult(
+            requestCode,
+            permissions,
+            grantResults
+        )
+
+        if (requestCode == 101) {
+            if (hasPermission()) {
+                loadPhotos()
+            } else {
+                message.text = "Photo permission is required to show photos."
+            }
         }
     }
 
     private fun loadPhotos() {
         grid.removeAllViews()
+        message.text = "Loading photos..."
+
+        var count = 0
 
         val collection = MediaStore.Images.Media.EXTERNAL_CONTENT_URI
 
         val projection = arrayOf(
-            MediaStore.Images.Media._ID,
-            MediaStore.Images.Media.DISPLAY_NAME
+            MediaStore.Images.Media._ID
         )
 
-        contentResolver.query(
-            collection,
-            projection,
-            null,
-            null,
-            "${MediaStore.Images.Media.DATE_ADDED} DESC"
-        )?.use { cursor ->
+        try {
+            contentResolver.query(
+                collection,
+                projection,
+                null,
+                null,
+                "${MediaStore.Images.Media.DATE_ADDED} DESC"
+            )?.use { cursor ->
 
-            val idColumn = cursor.getColumnIndexOrThrow(
-                MediaStore.Images.Media._ID
-            )
-
-            while (cursor.moveToNext()) {
-                val id = cursor.getLong(idColumn)
-                val uri = Uri.withAppendedPath(
-                    collection,
-                    id.toString()
+                val idColumn = cursor.getColumnIndexOrThrow(
+                    MediaStore.Images.Media._ID
                 )
 
-                addPhoto(uri)
+                while (cursor.moveToNext()) {
+                    val id = cursor.getLong(idColumn)
+
+                    val uri = Uri.withAppendedPath(
+                        collection,
+                        id.toString()
+                    )
+
+                    addPhoto(uri)
+                    count++
+                }
             }
+
+            message.text = if (count == 0) {
+                "No photos found on this device."
+            } else {
+                "$count Photos"
+            }
+
+        } catch (e: Exception) {
+            message.text = "Unable to load photos."
         }
     }
 
@@ -169,28 +200,31 @@ class MainActivity : Activity() {
 
         val size = (resources.displayMetrics.widthPixels / 3) - 3
 
-        val params = GridLayout.LayoutParams()
-        params.width = size
-        params.height = size
-        params.setMargins(1, 1, 1, 1)
+        val params = GridLayout.LayoutParams().apply {
+            width = size
+            height = size
+            setMargins(1, 1, 1, 1)
+        }
 
         image.layoutParams = params
         image.scaleType = ImageView.ScaleType.CENTER_CROP
 
         try {
-            val bitmap = if (Build.VERSION.SDK_INT >= 29) {
+            if (Build.VERSION.SDK_INT >= 29) {
                 val source = ImageDecoder.createSource(
                     contentResolver,
                     uri
                 )
-                ImageDecoder.decodeBitmap(source)
+                image.setImageBitmap(
+                    ImageDecoder.decodeBitmap(source)
+                )
             } else {
                 contentResolver.openInputStream(uri).use {
-                    BitmapFactory.decodeStream(it)
+                    image.setImageBitmap(
+                        BitmapFactory.decodeStream(it)
+                    )
                 }
             }
-
-            image.setImageBitmap(bitmap)
         } catch (e: Exception) {
             image.setBackgroundColor(Color.LTGRAY)
         }
@@ -206,18 +240,25 @@ class MainActivity : Activity() {
         val image = ImageView(this)
 
         try {
-            val bitmap = if (Build.VERSION.SDK_INT >= 29) {
-                ImageDecoder.decodeBitmap(
-                    ImageDecoder.createSource(contentResolver, uri)
+            if (Build.VERSION.SDK_INT >= 29) {
+                image.setImageBitmap(
+                    ImageDecoder.decodeBitmap(
+                        ImageDecoder.createSource(contentResolver, uri)
+                    )
                 )
             } else {
                 contentResolver.openInputStream(uri).use {
-                    BitmapFactory.decodeStream(it)
+                    image.setImageBitmap(
+                        BitmapFactory.decodeStream(it)
+                    )
                 }
             }
-            image.setImageBitmap(bitmap)
         } catch (e: Exception) {
-            Toast.makeText(this, "Cannot open photo", Toast.LENGTH_SHORT).show()
+            Toast.makeText(
+                this,
+                "Cannot open photo",
+                Toast.LENGTH_SHORT
+            ).show()
             return
         }
 
