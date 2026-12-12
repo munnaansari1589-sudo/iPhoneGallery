@@ -1,3 +1,4 @@
+
 pluginManagement {
     repositories {
         google()
@@ -11,15 +12,12 @@ dependencyResolutionManagement {
         RepositoriesMode.FAIL_ON_PROJECT_REPOS
     )
     repositories {
-    google()
-    maven {
-        url =
-uri("https://maven.aliyun.com/repository
-/central")
+        google()
+        maven {
+            url = uri("https://maven.aliyun.com/repository/central")
+        }
+        mavenCentral()
     }
-    mavenCentral()
-}
-    
 }
 
 rootProject.name = "iPhone Gallery"
